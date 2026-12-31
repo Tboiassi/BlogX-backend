@@ -1,11 +1,12 @@
 import { Router } from "express";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, getTableColumns } from "drizzle-orm";
 import { db } from "../db";
 import { comments } from "../db/schema";
 import { requireAuth } from "../middleware/requireAuth";
 import { commentSchema } from "../validators/comment";
 import { idSchema } from "../validators/post";
 import { findPost } from "./posts";
+import { user } from "../db/auth-schema";
 
 export const commentsRouter = Router();
 
@@ -13,9 +14,11 @@ commentsRouter.get("/posts/:id/comments", async (req, res) => {
   const post = await findPost(req.params.id, res);
   if (!post) return;
 
-  const list = await db.select().from(comments)
-    .where(eq(comments.postId, post.id)).orderBy(asc(comments.createdAt));
-  res.json(list);
+  const list = await db.select({ ...getTableColumns(comments), authorName: user.name })
+  .from(comments)
+  .leftJoin(user, eq(comments.authorId, user.id))
+  .where(eq(comments.postId, post.id))
+  .orderBy(asc(comments.createdAt));
 });
 
 commentsRouter.post("/posts/:id/comments", requireAuth, async (req, res) => {

@@ -1,9 +1,12 @@
 import { Router, type Response } from "express";
-import { desc, eq, count } from "drizzle-orm";
+import { desc, eq, count, getTableColumns, and } from "drizzle-orm";
+import { user } from "../db/auth-schema";
 import { db } from "../db";
 import { posts, likes } from "../db/schema";
 import { requireAuth } from "../middleware/requireAuth";
 import { createPostSchema, updatePostSchema, idSchema } from "../validators/post";
+import { fromNodeHeaders } from "better-auth/node";
+import { auth } from "../auth/auth";
 
 export const postsRouter = Router();
 
@@ -19,8 +22,13 @@ export async function findPost(id: unknown, res: Response) {
 
 postsRouter.get("/", async (req, res) => {
   const page = Math.max(1, Math.floor(Number(req.query.page)) || 1);
-  const list = await db.select().from(posts)
-    .orderBy(desc(posts.createdAt)).limit(10).offset((page - 1) * 10);
+  const list = await db
+    .select({ ...getTableColumns(posts), authorName: user.name })
+    .from(posts)
+    .leftJoin(user, eq(posts.authorId, user.id))
+    .orderBy(desc(posts.createdAt))
+    .limit(10)
+    .offset((page - 1) * 10);
   res.json(list);
 });
 
@@ -28,8 +36,13 @@ postsRouter.get("/:id", async (req, res) => {
   const post = await findPost(req.params.id, res);
   if (!post) return;
 
+  const [author] = await db.select({ name: user.name }).from(user).where(eq(user.id, post.authorId));
   const [result] = await db.select({ total: count() }).from(likes).where(eq(likes.postId, post.id));
-  res.json({ ...post, likesCount: result?.total ?? 0})
+  
+  const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+  const mine = session ? await db.select().from(likes).where(and(eq(likes.postId, post.id), eq(likes.userId, session.user.id)))
+  : [];
+  res.json({ ...post, authorName: author?.name, likesCount: result?.total ?? 0, likedByMe: mine.length > 0 });
 });
 
 postsRouter.post("/", requireAuth, async (req, res) => {
