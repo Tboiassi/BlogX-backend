@@ -8,4 +8,7 @@ export const auth = betterAuth({
    database: drizzleAdapter(db, { provider: "pg", schema }),
    emailAndPassword: { enabled: true },
    trustedOrigins: [env.clientOrigin],
+   advanced: env.clientOrigin.startsWith("https://")
+   ? { defaultCookieAttributes: { sameSite: "none", secure: true } }
+   : undefined,
 });

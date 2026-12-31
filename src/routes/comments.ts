@@ -19,6 +19,7 @@ commentsRouter.get("/posts/:id/comments", async (req, res) => {
   .leftJoin(user, eq(comments.authorId, user.id))
   .where(eq(comments.postId, post.id))
   .orderBy(asc(comments.createdAt));
+  res.json(list);
 });
 
 commentsRouter.post("/posts/:id/comments", requireAuth, async (req, res) => {

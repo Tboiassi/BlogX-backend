@@ -1,4 +1,4 @@
-import express from "express";
+import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./auth/auth";
@@ -27,5 +27,12 @@ app.get("/health", async (_req, res) => {
 app.get("/api/me", requireAuth, (_req, res) => {
   res.json(res.locals.user);
 });
+
+const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+  console.error(err);
+  res.status(500).json({ error: "Internal server error" });
+};
+
+app.use(errorHandler);
 
 app.listen(env.port, () => console.log(`http://localhost:${env.port}`));
